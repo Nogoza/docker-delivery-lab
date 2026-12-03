@@ -1,0 +1,31 @@
+name: docker-delivery-lab-tests
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: delivery_lab_test
+      POSTGRES_USER: delivery_test
+      POSTGRES_PASSWORD: test-only-password
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: delivery_lab_test
+      POSTGRES_USER: delivery_test
+      POSTGRES_PASSWORD: test-only-password
+    depends_on:
+      db:
+        condition: service_healthy
