@@ -20,7 +20,7 @@ app = FastAPI(title="Docker Delivery Lab", version="0.1.0", lifespan=lifespan)
 
 class TaskCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=3, max_length=200)
 
 
 class Task(BaseModel):
