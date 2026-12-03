@@ -1,0 +1,22 @@
+name: API tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Run API tests
+        run: docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
+
+      - name: Clean up test environment
+        if: always()
+        run: docker compose -f compose.test.yaml down
