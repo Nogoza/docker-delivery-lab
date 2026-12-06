@@ -38,3 +38,29 @@ def test_valid_task_can_be_created_and_listed(client):
     listed = client.get("/tasks")
     assert listed.status_code == 200
     assert created in listed.json()
+
+def test_task_can_be_retrieved_by_id(client):
+    created_response = client.post("/tasks", json={"title": "Detay testi"})
+    assert created_response.status_code == 201
+
+    created = created_response.json()
+    task_id = created["id"]
+
+    response = client.get(f"/tasks/{task_id}")
+    assert response.status_code == 200
+    assert response.json() == created
+
+def test_missing_task_returns_404(client):
+    listed = client.get("/tasks")
+    assert listed.status_code == 200
+
+    existing_ids = [task["id"] for task in listed.json()]
+    missing_id = max(existing_ids, default=0) + 1
+
+    response = client.get(f"/tasks/{missing_id}")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Task not found"}
+
+def test_non_integer_task_id_is_rejected(client):
+    response = client.get("/tasks/abc")
+    assert response.status_code == 422
