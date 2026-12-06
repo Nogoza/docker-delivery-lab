@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 import psycopg
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -68,3 +68,16 @@ def list_tasks() -> list[Task]:
             "SELECT id, title, created_at FROM tasks ORDER BY id"
         ).fetchall()
     return [Task(**row) for row in rows]
+
+@app.get("/tasks/{task_id}", response_model=Task)
+def get_task(task_id: int) -> Task:
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT id, title, created_at FROM tasks WHERE id = %s",
+            (task_id,),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    return Task(**row)
