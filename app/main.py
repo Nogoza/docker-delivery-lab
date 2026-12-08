@@ -81,3 +81,21 @@ def get_task(task_id: int) -> Task:
         raise HTTPException(status_code=404, detail="Task not found")
 
     return Task(**row)
+
+@app.patch("/tasks/{task_id}", response_model=Task)
+def update_task(task_id: int, task: TaskCreate) -> Task:
+    with connection() as conn:
+        row = conn.execute(
+            """
+            UPDATE tasks
+            SET title = %s
+            WHERE id = %s
+            RETURNING id, title, created_at
+            """,
+            (task.title, task_id),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    return Task(**row)
