@@ -122,3 +122,35 @@ def test_short_update_title_is_rejected_without_changing_task(client):
     retrieved = client.get(f"/tasks/{task_id}")
     assert retrieved.status_code == 200
     assert retrieved.json() == created
+
+def test_task_can_be_deleted(client):
+    created_response = client.post("/tasks", json={"title": "Silinecek baslik"})
+    assert created_response.status_code == 201
+
+    created = created_response.json()
+    task_id = created["id"]
+
+    response = client.delete(f"/tasks/{task_id}")
+    assert response.status_code == 204
+
+    assert response.content == b""
+
+    retrieved = client.get(f"/tasks/{task_id}")
+    assert retrieved.status_code == 404
+    assert retrieved.json() == {"detail": "Task not found"}
+
+def test_deleting_task_twice_returns_404(client):
+    created_response = client.post("/tasks", json={"title": "Silinecek baslik"})
+    assert created_response.status_code == 201
+
+    created = created_response.json()
+    task_id = created["id"]
+
+    first_delete = client.delete(f"/tasks/{task_id}")
+    assert first_delete.status_code == 204
+    assert first_delete.content == b""
+
+
+    second_delete = client.delete(f"/tasks/{task_id}")
+    assert second_delete.status_code == 404
+    assert second_delete.json() == {"detail": "Task not found"}

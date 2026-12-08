@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -99,3 +99,16 @@ def update_task(task_id: int, task: TaskCreate) -> Task:
         raise HTTPException(status_code=404, detail="Task not found")
 
     return Task(**row)
+
+@app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task(task_id: int) -> Response:
+    with connection() as conn:
+        row = conn.execute(
+            "DELETE FROM tasks WHERE id = %s RETURNING id",
+            (task_id,),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
