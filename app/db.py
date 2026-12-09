@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
@@ -27,3 +28,10 @@ def init_schema() -> None:
             )
             """
         )
+
+        migration_path = (
+            Path(__file__).resolve().parent.parent
+            / "migrations"
+            / "001_add_task_completed.sql"
+        )
+        conn.execute(migration_path.read_text(encoding="utf-8"))

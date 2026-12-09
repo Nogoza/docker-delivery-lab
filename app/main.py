@@ -27,6 +27,7 @@ class Task(BaseModel):
     id: int
     title: str
     created_at: datetime
+    completed: bool
 
 
 @app.exception_handler(psycopg.OperationalError)
@@ -55,7 +56,7 @@ def ready() -> dict[str, str]:
 def create_task(task: TaskCreate) -> Task:
     with connection() as conn:
         row = conn.execute(
-            "INSERT INTO tasks (title) VALUES (%s) RETURNING id, title, created_at",
+            "INSERT INTO tasks (title) VALUES (%s) RETURNING id, title, created_at, completed",
             (task.title,),
         ).fetchone()
     return Task(**row)
@@ -65,7 +66,7 @@ def create_task(task: TaskCreate) -> Task:
 def list_tasks() -> list[Task]:
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id, title, created_at FROM tasks ORDER BY id"
+            "SELECT id, title, created_at, completed FROM tasks ORDER BY id"
         ).fetchall()
     return [Task(**row) for row in rows]
 
@@ -73,7 +74,7 @@ def list_tasks() -> list[Task]:
 def get_task(task_id: int) -> Task:
     with connection() as conn:
         row = conn.execute(
-            "SELECT id, title, created_at FROM tasks WHERE id = %s",
+            "SELECT id, title, created_at, completed FROM tasks WHERE id = %s",
             (task_id,),
         ).fetchone()
 
@@ -90,7 +91,7 @@ def update_task(task_id: int, task: TaskCreate) -> Task:
             UPDATE tasks
             SET title = %s
             WHERE id = %s
-            RETURNING id, title, created_at
+            RETURNING id, title, created_at, completed
             """,
             (task.title, task_id),
         ).fetchone()
