@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.db import connection, init_schema
 
 
 @pytest.fixture
@@ -154,3 +155,54 @@ def test_deleting_task_twice_returns_404(client):
     second_delete = client.delete(f"/tasks/{task_id}")
     assert second_delete.status_code == 404
     assert second_delete.json() == {"detail": "Task not found"}
+
+def test_new_task_is_not_completed_by_default(client):
+    response = client.post("/tasks", json={"title": "Tamamlanma testi"})
+    assert response.status_code == 201
+
+    created = response.json()
+    assert created["completed"] is False
+
+    retrieved = client.get(f"/tasks/{created['id']}")
+    assert retrieved.status_code == 200
+    assert retrieved.json()["completed"] is False
+
+def test_migration_preserves_existing_tasks(monkeypatch):
+    if os.environ.get("POSTGRES_DB") != "delivery_lab_test":
+        pytest.fail("Tests require POSTGRES_DB=delivery_lab_test")
+
+    with connection() as conn:
+        conn.execute("CREATE SCHEMA migration_test")
+        conn.execute(
+            """
+            CREATE TABLE migration_test.tasks (
+                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                title VARCHAR(200) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+            """
+        )
+        before = conn.execute(
+            """
+            INSERT INTO migration_test.tasks (title)
+            VALUES (%s)
+            RETURNING id, title, created_at
+            """,
+            ("Eski kayit",),
+        ).fetchone()
+
+    monkeypatch.setenv("PGOPTIONS", "-c search_path=migration_test")
+
+    try:
+        init_schema()
+        init_schema()
+
+        with connection() as conn:
+            after = conn.execute(
+                "SELECT id, title, created_at, completed FROM tasks"
+            ).fetchall()
+
+        assert after == [{**before, "completed": False}]
+    finally:
+        with connection() as conn:
+            conn.execute("DROP SCHEMA migration_test CASCADE")
